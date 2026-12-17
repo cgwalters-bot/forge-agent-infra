@@ -1,6 +1,6 @@
 # Architecture
 
-This is the architecture document for the agentic cloud sandbox: the
+This is the architecture document for forge-agent-infra: the
 design's source of truth for the export. It describes the two-plane
 shape, the trust invariants, the egress and safe-outputs machinery,
 the runner model, and the multi-cloud direction.
