@@ -1,9 +1,8 @@
-# Agentic cloud sandbox
+# forge-agent-infra
 
 Dispatch an agent run on a per-job cloud VM; everything the agent
 "writes" to the world leaves as **reviewable data**, and a trusted
-host publishes it through a **gate**. An agentic cloud sandbox: an
-agent works on a freshly provisioned, ephemeral VM — full shell,
+host publishes it through a **gate**. The agent works on a freshly provisioned, ephemeral VM — full shell,
 nested virtualization, the ability to boot real test VMs — under a
 leakage surface of exactly one channel (the approved inference
 endpoint), with every other byte path denied, scoped, or checked.

@@ -1,6 +1,6 @@
 # Usage
 
-How to deploy and use the agentic cloud sandbox as a consumer: install
+How to deploy and use forge-agent-infra as a consumer: install
 the `lrd` CLI, write an environment spec, dispatch a run, and read its
 outputs — plus the trust boundary a deployer must uphold.
 

@@ -1,6 +1,6 @@
 [package]
 name = "lrd"
-description = "agentic cloud sandbox: per-job cloud VMs where a dispatched agent works and the host publishes its gated safe outputs"
+description = "forge-agent-infra: per-job cloud VMs where a dispatched agent works and the host publishes its gated safe outputs"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
