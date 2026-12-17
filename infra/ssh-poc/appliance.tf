@@ -231,7 +231,7 @@ resource "google_compute_instance" "appliance" {
   }
 
   labels = {
-    app = "lrd"
+    app         = "lrd"
     environment = "ssh-poc"
   }
 }
