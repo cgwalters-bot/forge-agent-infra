@@ -303,7 +303,7 @@ resource "google_compute_instance" "dev" {
   )
 
   labels = {
-    app = "lrd"
+    app         = "lrd"
     environment = "ssh-poc"
   }
 }
@@ -363,7 +363,7 @@ resource "google_compute_instance" "target" {
   }
 
   labels = {
-    app = "lrd"
+    app         = "lrd"
     environment = "ssh-poc"
   }
 }
