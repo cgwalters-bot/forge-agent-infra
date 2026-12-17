@@ -1,0 +1,93 @@
+# EXAMPLE VALUES: the profiles here are examples of a closed-world,
+# operator-owned toolchain catalog; the package names assume the
+# RHEL-family base images the VM specs use. Adjust per your OS and
+# organization.
+#
+# Build-env catalog: per-job toolchain profiles realized as cached
+# OCI layers in the lrd-cache Artifact Registry repository
+# (docs/research/capability-components.md §2, phase 3).
+#
+# CLOSED-WORLD: this file is operator-owned and checked-in. A
+# dispatch names a profile (--build-env c-example); unknown names are
+# refused on both the dispatch side and the CI side. A project
+# needing an uncatalogued package waits on a catalog MR — a package
+# list is a reviewed artifact, like the egress allowlist.
+#
+# CACHE KEYING: The OCI tag is a hash of the profile's resolved,
+# sorted package list (lrd build-env tag --profile NAME) — the same
+# list is the same layer, so a repeat job is a digest-pinned pull of
+# seconds and a profile edit is a new tag, never a mutation. The
+# layers carry the RPM closure (not a rootfs); the dev VM installs
+# them locally. Cache data is ephemeral by policy (the lrd-cache
+# cleanup policy expires everything); every consumer must tolerate
+# its disappearance — the build-env-push CI job rebuilds on demand.
+version = 1
+
+[profiles.c-basic]
+description = "Baseline C/C++ build toolchain"
+packages = [
+  "gcc",
+  "gcc-c++",
+  "make",
+  "meson",
+  "git",
+  # Meson resolves essentially every dependency through pkg-config
+  # and has no resolver fallback without the binary — a baseline
+  # without it cannot build any pkg-config-resolved project (the
+  # c-example and c-bubblewrap lessons, both of which had to list it
+  # explicitly first; moved to the baseline so the next profile
+  # doesn't rediscover it). Verified in the c10s/RHEL 10 AppStream
+  # set (Dec 2026).
+  "pkgconf-pkg-config",
+]
+
+# An example project-specific toolchain class (an internal
+# build-fix loop — see the internal engineering knowledge base
+# (not public)). Package list is the full RHEL 10 set (the RHEL
+# base image's baseos/appstream/CRB repos carry all of these):
+# the example project's build dependencies (glib2, libarchive,
+# libsoup for HTTP, fuse, gpgme, openssl, libsystemd, libext2fs) plus
+# the dist-git/rpm leg (rpm-build, rpmdevtools); flagged for
+# verification on the first proving dispatch — a missing -devel
+# package is a one-line catalog MR and a new content key, never a
+# mutation of this layer.
+[profiles.c-example]
+description = "example C project build/test toolchain (c-basic + autotools and library deps)"
+extends = "c-basic"
+packages = [
+  "glib2-devel",
+  "libarchive-devel",
+  "libsoup3-devel",
+  "fuse3-devel",
+  "openssl-devel",
+  "gpgme-devel",
+  "systemd-devel",
+  "e2fsprogs-devel",
+  "rpm-build",
+  "rpmdevtools",
+  # From a proving run's findings: the upstream tree
+  # builds with autotools (not meson), needs bison + xz-devel for
+  # libglnx, and the test suite shells out to the openssl CLI.
+  "autoconf",
+  "automake",
+  "libtool",
+  "bison",
+  "xz-devel",
+  "openssl",
+]
+
+# The bubblewrap toolchain class (the bwrap-ghsa-1 evaluation
+# loop). c-basic plus bubblewrap's hard meson dependencies: libcap
+# (meson.build declares dependency('libcap', required : true)) and
+# libselinux for the RHEL-configured flavor (selinux stays
+# meson-optional — -Dselinux=disabled — for runs wanting the
+# minimal build). pkgconf-pkg-config arrives via c-basic. All
+# packages verified in the c10s/RHEL 10 AppStream set the VM's dnf
+# resolves against (Dec 2026).
+[profiles.c-bubblewrap]
+description = "bubblewrap build/test toolchain (c-basic + libcap, libselinux)"
+extends = "c-basic"
+packages = [
+  "libcap-devel",
+  "libselinux-devel",
+]

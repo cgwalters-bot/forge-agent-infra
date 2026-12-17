@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+
+trap exit 1 TERM
+
+if set -o | grep pipefail > /dev/null; then set -o pipefail; fi; set -o errexit
+set +o noclobber
+: | eval $'export CI_JOB_TOKEN=hunter2\nexport SAFE_OUTPUTS_TOKEN=$\'tok;\\\'n\'\nexport CONFIG_KEY=$\'line1\\nline2\'\nmkdir -p "/tmp/test-runner/.lrd-runner/builds/group/repo.tmp"\nprintf \'%s\' file-secret-value > "/tmp/test-runner/.lrd-runner/builds/group/repo.tmp/FILE_VAR"\nexport FILE_VAR="/tmp/test-runner/.lrd-runner/builds/group/repo.tmp/FILE_VAR"\nexport CARGO_BUILD_JOBS=2\ncd /tmp/test-runner/.lrd-runner/builds/group/repo\necho $\'hi from the job\'\ngrep -n foo bar.txt\n'
+exit 0

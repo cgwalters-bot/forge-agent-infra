@@ -1,0 +1,65 @@
+# Public CI for the canonical repo. Runs the same quality gates this repo
+# has always carried — fmt, clippy, tests, shell selftests, tofu fmt —
+# on a stock runner with no cloud credentials and no internal reach.
+#
+# The dispatch loop's live legs (image builds, the appliance image
+# pipeline, the dogfood proving run) stay in the instance layer that
+# pins this repo; they are not part of the public gate.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: cargo fmt --check
+        run: cargo fmt --check
+      - name: cargo clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: cargo test
+        run: cargo test --workspace --all-targets
+
+  shell-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: job-script-lint (assembled job scripts parse)
+        run: bash scripts/job-script-lint.sh
+      - name: shell syntax check
+        run: |
+          set -euo pipefail
+          for f in scripts/*.sh; do
+            echo "== $f"
+            bash -n "$f"
+          done
+
+  tofu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: 1.13.9
+      - name: tofu fmt -check
+        run: tofu fmt -check -recursive
+      - name: tofu validate (all modules)
+        run: |
+          set -euo pipefail
+          for d in infra/*/; do
+            echo "== $d"
+            (cd "$d" && tofu init -backend=false -input=false && tofu validate -no-color)
+          done

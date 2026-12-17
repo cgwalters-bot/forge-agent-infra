@@ -1,0 +1,62 @@
+# The appliance SERVICES container: squid + dnsmasq + agentgateway —
+# the packages the egress appliance used to cold-install per run via
+# `dnf` (the measured ~7 min of an 8m42s readiness wait, see ROADMAP
+# priority 2). It carries ONLY the packages and process wiring; every
+# SECURITY-CRITICAL config (the squid allowlist, the dnsmasq resolver
+# policy, the agentgateway wiring) stays generated at boot by the
+# tested Rust (`lrd bootstrap appliance`,
+# crates/lrd/src/bootstrap/appliance.rs) and is bind-mounted in
+# read-only by the host podman run — the trust boundary is unchanged.
+#
+# A separate file rather than a target in Containerfile: the bootstrap
+# image is ubi-minimal + the lrd binary (USER 1000, entrypoint lrd),
+# this one is a package image with its own entrypoint; two release
+# artifacts with different bases should not share a Dockerfile
+# (Containerfile.toolbox set the precedent for per-purpose files).
+#
+# Base is plain UBI10 — squid and dnsmasq are in the UBI repos
+# (verified: ubi-10-for-x86_64-appstream-rpms carries both), so the
+# build needs no entitlements and pulls nothing from Docker Hub.
+#
+# The base is DIGEST-PINNED, not tag-floating: `ubi10/ubi:latest`
+# is mutable, and it moved overnight between the proving run's
+# green Dec 1 build and its Dec 2 rebuild — the services image's
+# digest drifted with ZERO source changes, polluting the round-2
+# failure's "what changed?" investigation with an input nobody
+# chose. Policy: rebuilds must be intentional; bump this pin
+# deliberately (resolve the current digest, e.g.
+# `skopeo inspect docker://registry.access.redhat.com/ubi10/ubi`),
+# in its own reviewed change that says why. NOTE this pins the
+# base only; the `dnf install` layer below still floats with the
+# UBI repos at build time — what actually protects runs is the
+# image-build job's digest pin of the RESULT back into
+# infra/ssh-poc/variables.tf. This pin was taken from the base the
+# current pinned image (3d7feaa3, built 2026-12-02) was built from:
+# the ubi10/ubi:latest manifest list published 2026-12-02T00:42Z.
+# The Dec 1 (last green) base is not recoverable — the catalog API
+# lags and the image is gone — so today's digest IS the pinned
+# current base, not a return to the last-known-good one.
+
+# agentgateway provenance is the SAME digest-pinned ghcr.io image the
+# host podman used to pull at boot (repo digest read off the live
+# appliance 2026-11-18; image id 1d52eae857d1); the multi-stage COPY
+# keeps that exact pin and removes the separate boot-time pull. The
+# binary is glibc-linked (max symbol version GLIBC_2.39) and runs on
+# UBI10 — the build-time --help smoke check below fails the build
+# loudly if that ever stops being true.
+FROM ghcr.io/agentgateway/agentgateway@sha256:460dda874be2dfa95fa5713c1f46f26079dce78df576008df704e54a59d5780d AS agentgateway
+
+FROM registry.access.redhat.com/ubi10/ubi@sha256:bc438ecdd7990b290f981020d3b013ce9e6b632860284355ff6d4cf80f91677c
+RUN dnf install -y squid dnsmasq && dnf clean all
+COPY --from=agentgateway /app/agentgateway /usr/local/bin/agentgateway
+# Build-time smoke check (not a runtime concern): prove the copied
+# binary executes against THIS base's glibc (its max symbol version is
+# GLIBC_2.39 = UBI10's glibc) before we ship it. NOTE: this binary
+# segfaults under qemu user emulation (verified: it also does inside
+# its own chainguard image), so this step requires a NATIVE amd64
+# build - which is what CI's dind runners are; on an arm64 host,
+# cross-building this image fails here by design rather than shipping
+# an unverified binary.
+RUN agentgateway --help > /dev/null
+COPY appliance-services.sh /usr/local/bin/appliance-services
+ENTRYPOINT ["/usr/local/bin/appliance-services"]

@@ -1,0 +1,79 @@
+# Caller-owned bounds for the agent-run dispatch loop's safe-outputs
+# gate. This file is the ceiling every run's output is held to; it is
+# checked into the repository the agent never writes to. The engine's
+# policy compile reads it before the agent's output is collected;
+# lrd parses the same bytes for the offline, fail-closed cross-check
+# so a spec that widens the ceiling fails at generation time, not
+# mid-run. Nothing here comes from a dispatch variable or a hand-back.
+#
+# WORKED EXAMPLE: the values below are placeholders (REPLACE_ME_*)
+# that admit nothing real by construction. Replace them with your own
+# before dispatching anything — the deployer owns this file.
+hosts = ["gitlab.com", "github.com"]
+# The repositories the runs may propose output against. Glob semantics
+# are the engine's: `*` within one path segment, `**` anything,
+# case-insensitive. Keep the ceiling inside namespaces you control.
+repos = [
+  "REPLACE_ME_GROUP/forge-agent-infra",
+  "REPLACE_ME_GROUP/users/*",
+  "REPLACE_ME_GROUP/users/*/*",
+  "REPLACE_ME_GROUP/users/*/*/*",
+]
+bases = ["main"]
+max_outputs = 10
+# The patch cap: the whole format-patch mail, in bytes (the engine
+# also caps the file count below).
+max_patch_bytes = 1048576
+max_patch_files = 50
+# The boundary interlock: paths a proposed patch may never touch, in
+# every repository these bounds admit. These globs state the trust
+# surface of THIS repository — the appliance policy generator, the
+# output translator and validator, the output-targets cross-check,
+# the dispatch guards, and the architecture decisions — so a proposal
+# touching them is refused at check, offline, before any write. A
+# blocklist is a backstop, not a capability model: the merge gate for
+# boundary content stays human approval on the final head.
+protected = [
+  ".gitlab-ci.yml",
+  ".gitlab/**",
+  ".github/**",
+  "crates/lrd/src/trust.rs",
+  "crates/lrd/src/safe_outputs.rs",
+  "crates/lrd/src/bounds.rs",
+  "crates/lrd/src/bootstrap/**",
+  "scripts/dispatch-guards.sh",
+  "scripts/agent-dispatch.sh",
+  "docs/architecture.md",
+  "docs/ADRs/**",
+  "infra/**",
+]
+# The hand-back's single commit is authored as the deployer's
+# automation identity; the engine's check refuses a patch by anyone
+# else, so a run's commit cannot be passed off as a maintainer's.
+commit_author = "Automation (example) <automation@example.com>"
+
+[gitlab]
+# The fork apply pushes proposal branches to: a real fork of the
+# target repository (apply verifies the fork relationship before any
+# push), never the target itself — a branch pushed to the target
+# would run its CI with its secrets.
+push_repo = "example-group/forge-agent-infra-fork"
+[gitlab.outputs]
+add_comment = { max = 5 }
+noop = { max = 5 }
+missing_tool = { max = 5 }
+missing_data = { max = 5 }
+# One patch per run: the engine requires max = 1 for both types
+# ("a run hands back one patch").
+create_pull_request = { max = 1 }
+push_to_pull_request_branch = { max = 1, branches = ["agent-run-*"] }
+
+[github]
+push_repo = "example-group/forge-agent-infra-fork"
+[github.outputs]
+add_comment = { max = 5 }
+noop = { max = 5 }
+missing_tool = { max = 5 }
+missing_data = { max = 5 }
+create_pull_request = { max = 1 }
+push_to_pull_request_branch = { max = 1, branches = ["agent-run-*"] }

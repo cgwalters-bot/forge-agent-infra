@@ -1,0 +1,28 @@
+# agentgateway configuration for the egress appliance.
+# Frontend: OpenAI-compatible /v1/chat/completions on :4000 (dev VM
+# points OpenCode here). Backend: Example, credential injected from the
+# appliance-held INFERENCE_KEY env var. Incoming model names example/* map
+# to the explicit upstream model; the prefix is stripped.
+# yaml-language-server: $schema=https://agentgateway.dev/schema/config
+llm:
+  models:
+  # gpt-6.2-sol refuses function tools on /v1/chat/completions
+  # (the inference gateway injects reasoning_effort; none pair with tools there).
+  # The native openai provider kind speaks Responses upstream;
+  # the gateway translates the seat's Completions for it.
+  - name: "example/sol"
+    provider: openai
+    params:
+      apiKey: "$INFERENCE_KEY"
+      model: "gpt-6.2-sol"
+      baseUrl: "https://inference.example.com/v1"
+  - name: "example/*"
+    provider:
+      custom:
+        formats:
+          # Example speaks Chat Completions.
+          - type: completions
+    params:
+      apiKey: "$INFERENCE_KEY"
+      model: "zai-org/glm-5-3"
+      baseUrl: "https://inference.example.com/v1"

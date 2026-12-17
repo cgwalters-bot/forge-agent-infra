@@ -1,0 +1,55 @@
+[package]
+name = "lrd"
+description = "agentic cloud sandbox: per-job cloud VMs where a dispatched agent works and the host publishes its gated safe outputs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# The ACP wire types for `lrd acp-session` (initialize/session-new/
+# session-prompt/session-cancel), at the version upstream agentic-job's
+# driver pins (its Cargo.toml at v0.6.21): the framing is ndjson driven
+# by hand over the child's pipes, the crate supplies the typed
+# request/response payloads. No features: the unstable surface
+# (end-turn token usage) is upstream's budget accounting, not ours.
+agent-client-protocol = "2.2"
+base64 = "0.23"
+cap-std = "4"
+# Just the ColorChoice enum passed to nickel-lang-core's error
+# renderer (nickel-lang-core does not re-export it).
+colorchoice = "1"
+# The Nickel interpreter, vendored as a library so `lrd resolve`
+# evaluates specs in-process (the CLI has no binary release artifacts;
+# see resolve.rs docs). Version 0.19.0 of the library is what Nickel
+# CLI 1.18.0 ships; pinned exactly by Cargo.lock. default-features
+# off drops the REPL/formatter/doc machinery; "markdown" matches the
+# CLI's evaluator build.
+nickel-lang-core = { version = "0.19", default-features = false, features = ["markdown"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+# SIGTERM flag for `lrd acp-session`'s cancellation trap (the runner's
+# cancellation signal; see docs/research/acp-session-control.md §4.3).
+# The base crate's flag API is safe (the repo forbids unsafe code); the
+# "iterator" feature is not needed. Already in the tree via crossterm.
+signal-hook = "0.4"
+# Private temp directories with unpredictable names and drop
+# cleanup: the run questionnaire's spec dir (`TempSpecDir`) and the
+# test fixtures. The standing rule: never hand-roll temp names
+# (predictable names are precreatable by another local user).
+tempfile = "3"
+toml = "1.0"
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+
+[dev-dependencies]
+# The runner_exec/runner_publish integration tests round-trip the
+# staged task payload and the engine pin's sha256 — the same crates
+# the library itself uses, as dev-dependencies so the tests can
+# call them directly.
+base64 = "0.23"
+sha2 = "0.11"

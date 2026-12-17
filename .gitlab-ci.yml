@@ -1,0 +1,43 @@
+# Generic GitLab CI for the public export. Mirrors the GitHub Actions
+# gates in .github/workflows/ci.yml: format, lint, tests, tofu validate.
+# The dispatch loop's live legs (appliance image builds, the proving
+# dispatch) belong to the instance layer that consumes this repo, not
+# to the public gate.
+stages:
+  - lint
+  - build
+
+# Format + clippy + the full test suite.
+lint:
+  stage: lint
+  image: registry.access.redhat.com/ubi10/ubi
+  variables:
+    GIT_STRATEGY: fetch
+  script:
+    - dnf install -y cargo clippy rustfmt
+    - cargo fmt --check
+    - cargo clippy --workspace --all-targets -- -D warnings
+    - cargo test --workspace --all-targets
+
+# OpenTofu configuration checks for the infrastructure modules.
+tofu-validate:
+  stage: lint
+  image: registry.access.redhat.com/ubi10/ubi
+  script:
+    - dnf install -y curl tar gzip
+    - curl --fail -sSL -o /tmp/tofu.tar.gz https://github.com/opentofu/opentofu/releases/download/v1.13.9/tofu_1.13.9_linux_amd64.tar.gz
+    - tar -xzf /tmp/tofu.tar.gz -C /usr/local/bin tofu
+    - |
+      set -euo pipefail
+      for d in infra/*/; do
+        echo "== $d"
+        (cd "$d" && tofu init -backend=false -input=false && tofu validate -no-color)
+      done
+
+# Type-check the workspace crate.
+build:
+  stage: build
+  image: registry.access.redhat.com/ubi10/ubi
+  script:
+    - dnf install -y cargo clippy rustfmt
+    - cargo check --workspace --all-targets

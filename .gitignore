@@ -1,0 +1,16 @@
+public/
+*.tfstate
+*.tfstate.*
+.terraform/
+target/
+infra/ssh-poc/tfplan
+*.tfvars.json
+.lrd-runs/
+
+# Root-level session-run captures must not be committed (#70): diffs,
+# API JSON dumps, safe-outputs payloads, logs. Run evidence lives on
+# the tracker, not at the repo root.
+/*.diff
+/*.jsonl
+/*.log
+/mr*.json
