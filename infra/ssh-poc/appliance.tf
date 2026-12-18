@@ -204,6 +204,10 @@ resource "google_compute_instance" "appliance" {
   metadata = {
     enable-oslogin = "TRUE"
     startup-script = file("${path.module}/appliance-init.sh")
+    # Zonal-only internal DNS: this environment never uses global
+    # internal names (dnsmasq answers what it needs); matches the
+    # project's VmDnsSetting cutover.
+    vmDnsSetting = "ZonalOnly"
 
     # The lrd bootstrap image the shim pulls; injected as metadata so a
     # rebuild picks up a new image without rewriting the startup script.

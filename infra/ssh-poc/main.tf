@@ -275,6 +275,11 @@ resource "google_compute_instance" "dev" {
       startup-script  = file("${path.module}/dev-init.sh")
       shutdown-script = "true"
 
+      # Zonal-only internal DNS: this environment never resolves
+      # global internal names (dnsmasq answers what it needs); matches
+      # the project's VmDnsSetting cutover.
+      vmDnsSetting = "ZonalOnly"
+
       # The lrd bootstrap image the shim pulls; injected as metadata so a
       # rebuild picks up a new image without rewriting the startup script.
       lrd-bootstrap-image = var.bootstrap_image
@@ -360,6 +365,7 @@ resource "google_compute_instance" "target" {
 
   metadata = {
     enable-oslogin = "TRUE"
+    vmDnsSetting   = "ZonalOnly"
   }
 
   labels = {
