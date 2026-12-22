@@ -11,7 +11,7 @@
 # claimed CI job (`lrd run --detach --untrusted-job`, run id
 # job<CI_JOB_ID>), staged out of the lrd bootstrap image by
 # `lrd bootstrap runner-host` (one image digest pins the driver, the
-# tf module and this spec; see docs/research/runner-control-vm.md).
+# tf module and this spec).
 # Modeled on environments/ssh-poc.ncl; the closed-world schema is the
 # same, so this file resolves identically. The high-level choice is
 # egress.mode; everything else is details of one of four uniform
@@ -28,7 +28,7 @@
       | doc "Environment name; also the resource-name component."
       = "runner-job",
 
-    description = "The runner-host job environment: provisioned per claimed CI job from the runner control VM by the `lrd runner-exec` driver (docs/runner-setup.md). The run id is the derived job<id>, so parallel jobs never collide.",
+    description = "The runner-host job environment: provisioned per claimed CI job from the runner control VM by the `lrd runner-exec` driver. The run id is the derived job<id>, so parallel jobs never collide.",
 
     forge_token_enabled
       | Bool
@@ -172,8 +172,7 @@
       # passwordless sudo (roles/compute.osAdminLogin), observed
       # live. The value names the intended hardened shape — a per-job
       # metadata keypair minted by prepare, dying with the job —
-      # which remains future work (the residuals in
-      # docs/runner-setup.md).
+      # which remains future work.
       transport = "iap-ssh-metadata-key",
       administrators = ["user:REPLACE_ME_ADMIN@example.com"],
     },

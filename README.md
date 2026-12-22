@@ -32,6 +32,36 @@ inference the environment already had"; nothing more. The full
 design, trust invariants, and acceptance tests:
 [docs/architecture.md](docs/architecture.md).
 
+## Run `lrd` in a container
+
+```console
+$ podman pull ghcr.io/cgwalters-forge/forge-agent-infra:latest
+$ podman run --rm ghcr.io/cgwalters-forge/forge-agent-infra:latest version
+```
+
+The image ships `lrd` plus the deployer tooling it drives; it is
+what the VM bootstrap and the runner lane run. For real workloads
+pin the image **digest** from the latest GitHub Release, not
+`:latest`.
+
+For orchestration on your workstation — `lrd run`, `attach`, `outputs`
+— use the toolbox image, which adds gcloud and tofu and takes
+credentials from mounted paths (never baked into the image):
+
+```console
+$ podman run --rm -v "$PWD:/work" -v "$HOME/.config/gcloud:/work/.gcloud:rw" \
+    ghcr.io/cgwalters-forge/forge-agent-infra-toolbox:latest run environments/my-env.ncl --run-id my-run
+```
+
+Images and the release binary are built on version tags (CI builds
+the same artifacts, without publishing, on every PR). A static musl
+binary is also published for hosts with no container runtime, and
+building from source (`cargo build --release`) works for developing
+an exact revision.
+
+Note: the ghcr.io packages start private; the maintainer flips them
+to public on the first release, after which anonymous pulls work.
+
 ## Getting started
 
 - [Getting started](docs/getting-started.md) — what this repo is,

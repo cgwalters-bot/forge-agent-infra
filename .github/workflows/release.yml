@@ -1,0 +1,130 @@
+# Release lane for lrd. On a version tag (v*), build and publish:
+#   - the static musl lrd binary + sha256 (GitHub Release assets)
+#   - the runtime image to ghcr.io (lrd + tf module + runner-host spec)
+#   - the operator toolbox image to ghcr.io (runtime + gcloud + tofu)
+# and creates the GitHub Release with both image digests in its notes.
+# Tags are the maintainer's act; nothing here creates one.
+#
+# On PRs and workflow_dispatch the same builds run with push=false
+# (build proof only — the push and publish path first runs on the
+# tag itself). Forks get read-only tokens and never push.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  binary:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: musl toolchain
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      # rust-toolchain.toml pins 1.95.0; install that channel (not
+      # stable) with the musl target — cargo resolves the pin.
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          components: rustfmt, clippy
+          targets: x86_64-unknown-linux-musl
+      - name: cargo test (the gate runs before the binary ships)
+        run: cargo test --workspace --all-targets --locked
+      - name: cargo build (static musl)
+        run: cargo build --release --locked --target x86_64-unknown-linux-musl -p lrd
+      - name: smoke test - lrd version
+        run: |
+          set -euo pipefail
+          BIN=target/x86_64-unknown-linux-musl/release/lrd
+          OUT="$("$BIN" version)"
+          echo "$OUT"
+          case "$OUT" in
+            "lrd "*) ;;
+            *) echo "unexpected 'lrd version' output" >&2; exit 1 ;;
+          esac
+      - name: stage artifact + checksum
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp target/x86_64-unknown-linux-musl/release/lrd dist/lrd-x86_64-unknown-linux-musl
+          (cd dist && sha256sum lrd-x86_64-unknown-linux-musl > lrd-x86_64-unknown-linux-musl.sha256)
+          cat dist/lrd-x86_64-unknown-linux-musl.sha256
+      - name: upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lrd-x86_64-unknown-linux-musl
+          path: dist/
+          retention-days: 14
+
+  image:
+    needs: binary
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      runtime-digest: ${{ steps.runtime.outputs.digest }}
+      toolbox-digest: ${{ steps.toolbox.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+      # bootc-dev/actions ships no tags; pin the commit, bump deliberately
+      - uses: bootc-dev/actions/bootc-host-setup@c78abd4fc030553decd311b30e2a12694b9ce82d # main @ 2026-12-22
+      # The runtime image: the one the bootstrap/runner use. Built on
+      # every lane; pushed only on tags (:latest tag).
+      - name: build the runtime image (push on tags)
+        id: runtime
+        uses: bootc-dev/actions/build-push-image@c78abd4fc030553decd311b30e2a12694b9ce82d # main @ 2026-12-22
+        with:
+          image: ghcr.io/cgwalters-forge/forge-agent-infra
+          arch: amd64
+          containerfile: Containerfile
+          push: ${{ startsWith(github.ref, 'refs/tags/') }}
+      # The operator toolbox: lrd (from the runtime image — same
+      # commit, one Rust compile) + gcloud + tofu; credentials are
+      # mounted, never baked.
+      - name: build the toolbox image (push on tags)
+        id: toolbox
+        uses: bootc-dev/actions/build-push-image@c78abd4fc030553decd311b30e2a12694b9ce82d # main @ 2026-12-22
+        with:
+          image: ghcr.io/cgwalters-forge/forge-agent-infra-toolbox
+          arch: amd64
+          containerfile: Containerfile.toolbox
+          build-args: BASE_IMAGE=localhost/forge-agent-infra:latest
+          push: ${{ startsWith(github.ref, 'refs/tags/') }}
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [binary, image]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: download binary artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: lrd-x86_64-unknown-linux-musl
+          path: dist/
+      - name: create the GitHub Release with the image digests
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUNTIME_DIGEST: ${{ needs.image.outputs.runtime-digest }}
+          TOOLBOX_DIGEST: ${{ needs.image.outputs.toolbox-digest }}
+        run: |
+          set -euo pipefail
+          gh release create "${GITHUB_REF_NAME}" \
+            dist/lrd-x86_64-unknown-linux-musl \
+            dist/lrd-x86_64-unknown-linux-musl.sha256 \
+            --title "lrd ${GITHUB_REF_NAME}" \
+            --generate-notes --latest
+          BODY="$(gh release view "${GITHUB_REF_NAME}" --json body -q .body)"
+          gh release edit "${GITHUB_REF_NAME}" --notes "${BODY}
+
+          ## Images (pin by digest)
+          - \`ghcr.io/cgwalters-forge/forge-agent-infra@${RUNTIME_DIGEST}\`
+          - \`ghcr.io/cgwalters-forge/forge-agent-infra-toolbox@${TOOLBOX_DIGEST}\`"

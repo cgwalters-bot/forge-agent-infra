@@ -1117,7 +1117,7 @@ fn print_runner_exec_help() {
     println!("  env (get_sources/cache/artifact helper stages are REJECTED");
     println!("  — no forge credential reaches the guest); cleanup collects");
     println!("  safe-outputs and tears down, never failing the job. See");
-    println!("  docs/runner-setup.md and docs/research/executor-integration-check.md.");
+    println!("  docs/ for the operator guides (the runner wiring itself is deployment config).");
 }
 
 fn homegit_usage(msg: &str) -> ExitCode {

@@ -1,64 +1,52 @@
-# The VPN-side toolbox: our tooling plus the cloud CLI, runnable where the
-# VPN already is - the operator's laptop (podman, gcloud config mounted
-# read-only) or a CI runner job. This is the container that
-# does VPN-requiring work (prefetch/mirror content into in-project GCS,
-# deliver secrets, run OpenTofu, drive IAP SSH); the sandbox VMs consume
-# staged content over Private Google Access and never need live VPN.
+# The operator/toolbox image: the runtime image (lrd + the tf module
+# + the runner-host-job spec) plus the cloud CLIs, runnable where the
+# VPN already is — the operator's laptop (podman, gcloud config mounted
+# read-only) or a CI runner job. The lrd binary comes from the runtime
+# image (same commit, same build); there is no second Rust compile.
 #
-# Credentials are NEVER baked in: locally, mount gcloud config read-only;
-# in CI, use workload identity federation or the runner's credential
+# Credentials are NEVER baked in: mount gcloud config read-only; in
+# CI, use workload identity federation or the runner's credential
 # facility.
-
-FROM registry.access.redhat.com/ubi10/ubi AS build
-ARG RUST_VERSION=1.95.0
-RUN dnf install -y gcc gcc-c++ make curl findutils && \
-    dnf clean all && \
-    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /rustup.sh && \
-    sh /rustup.sh -y --default-toolchain ${RUST_VERSION} --profile minimal && \
-    rm /rustup.sh
-ENV PATH=/root/.cargo/bin:$PATH
-WORKDIR /src
-COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
-COPY crates ./crates
-RUN --mount=type=cache,target=/root/.cargo/registry \
-    --mount=type=cache,target=/src/target \
-    cargo build --release --locked && \
-    cp target/release/lrd /usr/local/bin/lrd
-
-FROM registry.access.redhat.com/ubi10/ubi
+ARG BASE_IMAGE=localhost/forge-agent-infra:latest
+FROM ${BASE_IMAGE}
 
 ARG GCLOUD_VERSION=548.0.0
+# sha256 of the linux-x86_64 tarball above; bump with GCLOUD_VERSION
+# (the build fails loudly if the download does not match).
+ARG GCLOUD_SHA256=01c9de59f3104d4a1c74628c7467f567245a03a92433cc29c98610c2488ab2cb
 ARG TOFU_VERSION=1.13.9
-# NOTE: the gcloud download below is hard-coded linux/amd64; build this
-# image with --platform=linux/amd64 on other hosts. Checksum
-# verification for both downloads is still TODO.
+# sha256 of tofu_1.13.9_linux_amd64.zip (publisher's SHA256SUMS,
+# verified once; bump with TOFU_VERSION).
+ARG TOFU_SHA256=bc44eb6b06446ba83bd4072114891987f590f66cca712737a7f1147c50c539ce
 
-RUN dnf install -y gcc gcc-c++ make curl unzip git openssh-clients findutils tar python3 && \
-    dnf clean all
+USER 0
+RUN microdnf install -y unzip git openssh-clients findutils tar python3 && \
+    microdnf clean all
 
-# gcloud SDK
+# gcloud SDK — checksum verified against the pinned hash.
 RUN curl --fail -sSL -o /tmp/gcloud.tar.gz \
       https://dl.google.com/dl/cloudsdk/channels/rapid/downloads/google-cloud-cli-${GCLOUD_VERSION}-linux-x86_64.tar.gz && \
+    echo "${GCLOUD_SHA256}  /tmp/gcloud.tar.gz" | sha256sum -c - && \
     tar -xzf /tmp/gcloud.tar.gz -C /usr/local && \
     /usr/local/google-cloud-sdk/install.sh --quiet --path-update false && \
     ln -s /usr/local/google-cloud-sdk/bin/gcloud /usr/local/bin/gcloud && \
     ln -s /usr/local/google-cloud-sdk/bin/gsutil /usr/local/bin/gsutil && \
     rm /tmp/gcloud.tar.gz
 
-# OpenTofu
-RUN curl --fail -sSL -o /tmp/tofu.zip \
-      https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_amd64.zip && \
-    unzip -o /tmp/tofu.zip -d /usr/local/bin tofu && \
-    rm /tmp/tofu.zip
+# OpenTofu — checksum verified against the pinned hash.
+RUN cd /tmp && \
+    curl --fail -sSL -O "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_amd64.zip" && \
+    echo "${TOFU_SHA256}  tofu_${TOFU_VERSION}_linux_amd64.zip" | sha256sum -c - && \
+    unzip -o "tofu_${TOFU_VERSION}_linux_amd64.zip" -d /usr/local/bin tofu && \
+    rm "tofu_${TOFU_VERSION}_linux_amd64.zip"
 
-COPY --from=build /usr/local/bin/lrd /usr/local/bin/lrd
 
-# A real home so gcloud has somewhere predictable; CLOUDSDK_CONFIG
-# points at a path under the mounted workspace so credentials come from
-# a writable mount the operator controls, never the image.
-RUN useradd -u 1000 lrd && mkdir -p /work/.gcloud && chown -R lrd:0 /work
-ENV HOME=/home/lrd CLOUDSDK_CONFIG=/work/.gcloud
+# HOME writable for the unprivileged lrd uid (1000) the runtime image
+# ships; CLOUDSDK_CONFIG points at a path under the mounted workspace
+# so credentials come from a writable mount the operator controls.
+RUN mkdir -p /work/.gcloud /work/.home && chown -R 1000:0 /work
+ENV HOME=/work/.home CLOUDSDK_CONFIG=/work/.gcloud
 
 WORKDIR /work
-USER lrd
+USER 1000:0
 ENTRYPOINT ["/usr/local/bin/lrd"]

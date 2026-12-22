@@ -16,6 +16,7 @@ public
 # exact names) so numbered backups and plan files are covered too.
 infra/ssh-poc/*.tfstate*
 infra/ssh-poc/tfplan*
+infra/ssh-poc/*.tfvars
 infra/ssh-poc/*.tfvars.json
 # Provider caches: not secret, just multi-hundred-MB context bloat.
 infra/*/.terraform/
