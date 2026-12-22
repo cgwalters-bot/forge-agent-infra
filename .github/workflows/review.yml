@@ -12,7 +12,10 @@ jobs:
     if: >-
       github.event_name == 'pull_request_target' ||
       (github.event.issue.pull_request && startsWith(github.event.comment.body, '/review'))
-    uses: cgwalters-forge/actions/.github/workflows/cgwalters-review.yml@a2014e41f7f298aa8416dfc0c37ee82460ca7733 # shared review task
+    # Shared review bounds (actions#390): only workflow/review.md is ours.
+    uses: cgwalters-forge/actions/.github/workflows/cgwalters-review.yml@f7dcdcbb6d0aacbadd1763c5f632fb3468477bca # main
+    with:
+      shared-review-bounds: true
     permissions:
       contents: read
       issues: read
