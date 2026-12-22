@@ -22,6 +22,17 @@ See [architecture](architecture.md) for the design,
 
 ## What works today: build and run the engine yourself
 
+If you only want the `lrd` CLI, run it in a container — the same
+image the VM bootstrap uses:
+
+```console
+$ podman pull ghcr.io/cgwalters-forge/forge-agent-infra:latest
+$ podman run --rm ghcr.io/cgwalters-forge/forge-agent-infra:latest version
+```
+
+or build from source with `cargo build --release` if you want the
+exact revision you check out.
+
 You need a checkout of this repo, and:
 
 - a GCP project you control, with the compute / network / DNS /

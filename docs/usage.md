@@ -16,16 +16,41 @@ have are described under
 
 ## Install `lrd`
 
-`lrd` is a single Rust binary. Build it from a checkout:
+Two images and one binary ship on version tags (CI builds the same
+artifacts, without publishing, on every PR):
+
+**The runtime image** — `lrd` plus the tf module and the
+runner-host spec, the same image the VM bootstrap installs on guests:
 
 ```console
-$ cargo build --release     # binary at target/release/lrd
+$ podman pull ghcr.io/cgwalters-forge/forge-agent-infra:latest
+$ podman run --rm ghcr.io/cgwalters-forge/forge-agent-infra:latest version
 ```
 
-The CLI has no binary release artifacts yet; build it from source at
-the revision you deploy. It is also shipped as a container image (see
-`Containerfile`), which is how the VM bootstrap installs it on the
-guests — the same digest-pinned image transport runs everywhere.
+**The toolbox image** — the runtime image plus gcloud and tofu; the
+workstation orchestration path (`lrd run`, `attach`, `outputs`).
+Credentials are mounted, never baked:
+
+```console
+$ podman run --rm -v "$PWD:/work" -v "$HOME/.config/gcloud:/work/.gcloud:rw" \
+    ghcr.io/cgwalters-forge/forge-agent-infra-toolbox:latest run environments/my-env.ncl --run-id my-run
+```
+
+Pin the image **digest** from the latest GitHub Release for real
+workloads, not `:latest`. For a host with no container runtime, the
+release also publishes a static musl binary:
+
+```console
+$ curl -fsSLO https://github.com/cgwalters-forge/forge-agent-infra/releases/latest/download/lrd-x86_64-unknown-linux-musl
+$ curl -fsSLO https://github.com/cgwalters-forge/forge-agent-infra/releases/latest/download/lrd-x86_64-unknown-linux-musl.sha256
+$ sha256sum -c lrd-x86_64-unknown-linux-musl.sha256
+$ chmod +x lrd-x86_64-unknown-linux-musl && sudo mv lrd-x86_64-unknown-linux-musl /usr/local/bin/lrd
+$ lrd version
+```
+
+Building from source at the revision you deploy is the alternative —
+`cargo build --release` (binary at `target/release/lrd`), ~20 minutes
+cold.
 
 ## Prerequisites
 
