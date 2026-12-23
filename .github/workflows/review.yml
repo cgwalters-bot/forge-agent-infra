@@ -12,7 +12,7 @@ jobs:
     if: >-
       github.event_name == 'pull_request_target' ||
       (github.event.issue.pull_request && startsWith(github.event.comment.body, '/review'))
-    uses: cgwalters-forge/actions/.github/workflows/cgwalters-review.yml@a2014e41f7f298aa8416dfc0c37ee82460ca7733 # shared review task
+    uses: cgwalters-forge/actions/.github/workflows/cgwalters-review.yml@1723b5b6de3ddfbe29fbdd75ee88e74732bef0a6 # shared review task
     permissions:
       contents: read
       issues: read
