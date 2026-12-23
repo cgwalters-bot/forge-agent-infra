@@ -13,7 +13,7 @@ jobs:
       github.event_name == 'pull_request_target' ||
       (github.event.issue.pull_request && startsWith(github.event.comment.body, '/review'))
     # Shared review bounds (actions#390): only workflow/review.md is ours.
-    uses: cgwalters-forge/actions/.github/workflows/cgwalters-review.yml@1723b5b6de3ddfbe29fbdd75ee88e74732bef0a6 # agentic-job v0.6.30
+    uses: cgwalters-forge/actions/.github/workflows/cgwalters-review.yml@6493866de27367abf800e5be41b9e62508a33f0b # agentic-job v0.6.31
     with:
       shared-review-bounds: true
     permissions:
